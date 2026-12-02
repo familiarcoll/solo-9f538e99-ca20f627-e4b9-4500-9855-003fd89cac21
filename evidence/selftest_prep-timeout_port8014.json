@@ -1,0 +1,123 @@
+{
+  "base_url": "http://127.0.0.1:8014",
+  "elapsed_seconds": 2.9613897800445557,
+  "passed": 23,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "GET /docs 返回 200 且为 Swagger 页面",
+      "ok": true,
+      "detail": "bytes=891"
+    },
+    {
+      "name": "/docs 引用本地 vendored Swagger 资源（离线可用）",
+      "ok": true,
+      "detail": "local_ref=True cdn_ref=False"
+    },
+    {
+      "name": "本地 swagger-ui-bundle.js 可下载且体积正常",
+      "ok": true,
+      "detail": "status=200 bytes=1466324 ctype=text/javascript; charset=utf-8"
+    },
+    {
+      "name": "本地 swagger-ui.css 可下载",
+      "ok": true,
+      "detail": "status=200 bytes=154985"
+    },
+    {
+      "name": "OpenAPI 包含提交/查询/取消/拓扑路由（含 /api 别名）",
+      "ok": true,
+      "detail": "status=200, missing=[]"
+    },
+    {
+      "name": "/health 正常",
+      "ok": true,
+      "detail": "{\"status\": \"ok\", \"service\": \"cpu-whole-core-scheduler\", \"version\": \"1.0.0\", \"time\": \"2026-12-02T06:56:05+00:00\", \"active_jobs\": 0, \"queued_jobs\": 0, \"eligible_whole_cores\": 6}"
+    },
+    {
+      "name": "未知作业返回 404",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "name": "prep-timeout#1: 提交返回 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "prep-timeout#1: 作业终态 failed",
+      "ok": true,
+      "detail": "state=failed events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "prep-timeout#1: 失败原因为准备超时/未就绪",
+      "ok": true,
+      "detail": "基准准备失败：准备超时：1540879.301 的时限到期，逻辑CPU [0, 1] 的 worker 未就绪（已就绪 []）"
+    },
+    {
+      "name": "prep-timeout#1: 事件链含 prep_failed 或 prep_watchdog_timeout",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "prep-timeout#1: 领核后失败 => 未开闸/未开窗/未采样",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "prep-timeout#1: 先回收子进程再释放核",
+      "ok": true,
+      "detail": "reaped=1796194566.2227755 released=1796194566.2229028"
+    },
+    {
+      "name": "prep-timeout#2: 提交返回 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "prep-timeout#2: 作业终态 failed",
+      "ok": true,
+      "detail": "state=failed events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "prep-timeout#2: 失败原因为准备超时/未就绪",
+      "ok": true,
+      "detail": "基准准备失败：准备超时：1540880.352 的时限到期，逻辑CPU [0, 1] 的 worker 未就绪（已就绪 []）"
+    },
+    {
+      "name": "prep-timeout#2: 事件链含 prep_failed 或 prep_watchdog_timeout",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "prep-timeout#2: 领核后失败 => 未开闸/未开窗/未采样",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "prep-timeout#2: 先回收子进程再释放核",
+      "ok": true,
+      "detail": "reaped=1796194567.2722852 released=1796194567.2724092"
+    },
+    {
+      "name": "准备超时后新作业照常派工（再次领核进入 starting）",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "新作业领核不早于上一作业释放核",
+      "ok": true,
+      "detail": "allocated=1796194566.2594662 prev_released=1796194566.2229028"
+    },
+    {
+      "name": "两次准备超时后空闲整核恢复为 E",
+      "ok": true,
+      "detail": "free=6 E=6"
+    },
+    {
+      "name": "准备超时后无残留 app.bench_worker 子进程",
+      "ok": true,
+      "detail": "leftovers=[]"
+    }
+  ]
+}

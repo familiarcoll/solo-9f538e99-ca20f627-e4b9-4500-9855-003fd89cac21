@@ -25,10 +25,14 @@ services:
     stop_grace_period: 20s
     environment:
       # 启动闸门延迟默认 0；自测竞态时可用 JOB_STARTUP_GATE_DELAY_MS=250
-      # 制造“绑核就绪后、开闸前”的取消窗口。
+      # 制造“全员就绪后、开闸前”的取消窗口。
       JOB_STARTUP_GATE_DELAY_MS: "0"
       JOB_CANCEL_GRACE_SECONDS: "5"
       JOB_MAX_RECORDS: "1000"
+      # 准备时限：领核后各逻辑 CPU 的 worker 须在此秒内全员绑核就绪，
+      # 否则作业 failed（准备超时）；开跑许可到采样窗口起点留 50ms 提前量。
+      BENCH_PREP_TIMEOUT_SECONDS: "10"
+      BENCH_WINDOW_LEAD_MS: "50"
       TZ: UTC
     healthcheck:
       test:

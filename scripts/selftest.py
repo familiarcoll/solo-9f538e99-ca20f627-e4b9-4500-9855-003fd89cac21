@@ -6,12 +6,16 @@ against a server started natively (uvicorn) or via Docker Compose.
 
 Usage:
     python3 scripts/selftest.py --base-url http://127.0.0.1:8000 \
-        [--cancel-iterations 2] [--report /tmp/selftest_report.json]
+        [--cancel-iterations 2] [--report /tmp/selftest_report.json] \
+        [--slow-ready-ms 0] [--prep-timeout-check]
 
 Checks:
   0. /health and /docs + /openapi.json reachable.
   1. Concurrent jobs get disjoint, complete whole cores of one NUMA node and
-     both report positive ops/s.
+     both report positive ops/s; every succeeded job carries the windowed
+     benchmark detail (prep time, shared monotonic window of exactly the
+     requested length, per-CPU first-op deviation and in-window op counts,
+     ops/s == group total / window length).
   2. Overcommit queueing: a job that cannot fit waits; after the holder
      releases cores (child reaped), the queued job starts and succeeds;
      core counts return to full.
@@ -19,8 +23,15 @@ Checks:
      failure reason (dispatch refusal).
   4. Cancellation during startup (use JOB_STARTUP_GATE_DELAY_MS>0 on the
      server for a deterministic gate race) ends the job as cancelled, all
-     cores are released, no benchmark worker remains, and a probe job can
-     immediately use the freed core.
+     cores are released, no worker ever samples (no start gate / window /
+     result), and a probe job can immediately use the freed core.
+  5. Optional --slow-ready-ms N: the server runs with
+     BENCH_WORKER_FAKE_READY_DELAY_MS=N; jobs still succeed and the reported
+     prep time reflects the slow ready path.
+  6. Optional --prep-timeout-check: standalone scenario for a server running
+     with BENCH_WORKER_FAKE_READY_DELAY_MS > BENCH_PREP_TIMEOUT_SECONDS;
+     jobs fail with a 准备超时 reason, the child is reaped before cores are
+     released, and the scheduler keeps dispatching later jobs.
 """
 
 from __future__ import annotations
@@ -190,6 +201,53 @@ def check_docs_html(client: Client, rep: Report) -> None:
         rep.check("GET /docs / 静态资源", False, repr(exc))
 
 
+def validate_windowed_benchmark(job: dict, rep: Report, label: str) -> None:
+    """Assertions on the windowed-sampling detail of a succeeded job."""
+    bench = job.get("benchmark") or {}
+    rep.check(f"{label}: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+              bool(bench)
+              and bench.get("prep_seconds") is not None
+              and bench.get("window_seconds") is not None
+              and bench.get("window_start_at") and bench.get("window_end_at")
+              and isinstance(bench.get("per_cpu"), list) and bool(bench["per_cpu"]),
+              f"benchmark={json.dumps(bench, ensure_ascii=False)[:220]}")
+    if not bench:
+        return
+    ws = bench.get("window_seconds")
+    rep.check(f"{label}: 采样窗口长度 == 请求运行秒数",
+              isinstance(ws, (int, float))
+              and abs(ws - job["duration_seconds"]) < 0.05,
+              f"window={ws}s duration={job['duration_seconds']}s")
+    rep.check(f"{label}: 准备耗时非负且在配置时限内",
+              bench["prep_seconds"] >= 0
+              and bench["prep_seconds"] <= bench.get("prep_timeout_seconds", 10) + 1,
+              f"prep={bench['prep_seconds']}s timeout={bench.get('prep_timeout_seconds')}s")
+    per_cpu = bench.get("per_cpu") or []
+    bound = job.get("bound_cpus") or []
+    rep.check(f"{label}: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+              sorted(p["cpu"] for p in per_cpu) == sorted(bound)
+              and all(p["operations"] > 0 for p in per_cpu),
+              f"per_cpu={sorted(p['cpu'] for p in per_cpu)} bound={bound} "
+              f"ops={[p['operations'] for p in per_cpu]}")
+    delays = [p.get("first_op_delay_ms") for p in per_cpu]
+    rep.check(f"{label}: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+              all(d is not None and 0 <= d < (ws or 0) * 1000 for d in delays),
+              f"first_op_delay_ms={delays}")
+    rep.check(f"{label}: total_operations == Σ per_cpu.operations",
+              job.get("total_operations") == sum(p["operations"] for p in per_cpu),
+              f"total={job.get('total_operations')} sum={sum(p['operations'] for p in per_cpu)}")
+    if isinstance(ws, (int, float)) and ws > 0 and job.get("total_operations"):
+        expected = job["total_operations"] / ws
+        rep.check(f"{label}: ops/s == 窗口内总运算数 / 窗口长度",
+                  abs(job["ops_per_second"] - expected) <= max(1.0, expected * 0.001),
+                  f"ops/s={job['ops_per_second']} expected={expected:.3f}")
+    events = event_order(job)
+    rep.check(f"{label}: 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+              all(e in events for e in
+                  ("workers_ready", "sampling_window_opened", "benchmark_finished")),
+              f"events={events}")
+
+
 def validate_job_allocation(job: dict, core_map: dict, affinity: set[int],
                             online: set[int], rep: Report, label: str) -> None:
     rep.check(f"{label}: 作业终态 succeeded", job["state"] == "succeeded",
@@ -222,6 +280,7 @@ def validate_job_allocation(job: dict, core_map: dict, affinity: set[int],
     rep.check(f"{label}: 绑定 CPU 全部在线且在服务亲和掩码内",
               set(bound) <= online and set(bound) <= affinity,
               f"bound={bound}")
+    validate_windowed_benchmark(job, rep, label)
 
 
 def test_concurrent(client: Client, topo: dict, core_map, affinity, online,
@@ -304,6 +363,7 @@ def test_queue(client: Client, E: int, rep: Report) -> None:
     q1_done = client.wait_terminal(q1_id, timeout=60)
     rep.check("Q1 正常 succeeded", q1_done["state"] == "succeeded",
               f"state={q1_done['state']} reason={q1_done.get('failure_reason')}")
+    validate_windowed_benchmark(q1_done, rep, "Q1")
     release_ts = event_ts(q1_done, "cores_released")
     reap_ts = event_ts(q1_done, "child_reaped")
     rep.check("Q1 先回收子进程再释放核（事件顺序 child_reaped < cores_released）",
@@ -323,6 +383,7 @@ def test_queue(client: Client, E: int, rep: Report) -> None:
     rep.check("Q2 绑定 1 个整核且 ops>0",
               len(q2_done.get("allocated_cores") or []) == 1 and q2_done.get("ops_per_second", 0) > 0,
               f"cores={len(q2_done.get('allocated_cores') or [])} ops/s={q2_done.get('ops_per_second')}")
+    validate_windowed_benchmark(q2_done, rep, "Q2")
     print(f"  >> Q1 cpus={q1_done.get('bound_cpus')} ops/s={q1_done.get('ops_per_second')}")
     print(f"  >> Q2 cpus={q2_done.get('bound_cpus')} ops/s={q2_done.get('ops_per_second')}")
 
@@ -372,17 +433,20 @@ def test_cancel_race(client: Client, E: int, iterations: int, rep: Report) -> No
         rep.check(f"{label}: 提交返回 201", st == 201, f"status={st}")
         jid = job["id"]
 
-        # Watch for the explicit startup window and issue the PRIMARY cancel
-        # there, so the cancel response itself must be cancel_accepted=true
-        # (the job is still active).  With JOB_STARTUP_GATE_DELAY_MS>0 the
-        # post-bind/pre-gate window is wide and deterministic.
+        # Watch for the ready barrier / running state and issue the PRIMARY
+        # cancel there, so the cancel response itself must be
+        # cancel_accepted=true (the job is still active).  With
+        # JOB_STARTUP_GATE_DELAY_MS>0 the post-ready/pre-GO window is wide
+        # and deterministic; on a zero-delay server the cancel lands in the
+        # running phase instead (also a valid path).
         pre_state = None
         t0 = time.time()
         cancel_resp = None
         while time.time() - t0 < 8:
             _s, cur = client.request("GET", f"/jobs/{jid}")
             pre_state = cur.get("state")
-            if cur.get("state") in ("starting", "running"):
+            evs = {e["event"] for e in cur.get("events", [])}
+            if "workers_ready" in evs or cur.get("state") == "running":
                 cs, cancel_resp = client.request("POST", f"/jobs/{jid}/cancel")
                 rep.check(f"{label}: 取消接口受理 (HTTP 200, cancel_accepted=true)",
                           cs == 200 and isinstance(cancel_resp, dict)
@@ -413,6 +477,14 @@ def test_cancel_race(client: Client, E: int, iterations: int, rep: Report) -> No
                   "benchmark_finished" not in events
                   and done.get("ops_per_second") is None,
                   f"events={events}")
+        if won_gate:
+            # Cancel accepted before the run permission: the whole group must
+            # never have sampled — no GO, no shared window, no result.
+            rep.check(f"{label}: 开跑前取消 => 未开闸/未开窗/整组未采样",
+                      "start_gate_opened" not in events
+                      and "sampling_window_opened" not in events
+                      and done.get("total_operations") is None,
+                      f"events={events}")
         rep.check(f"{label}: 事件链包含 cancel_requested、child_reaped、cores_released",
                   all(name in events for name in
                       ("cancel_requested", "child_reaped", "cores_released")),
@@ -423,7 +495,10 @@ def test_cancel_race(client: Client, E: int, iterations: int, rep: Report) -> No
                   ts_reap is not None and ts_release is not None
                   and ts_reap <= ts_release + 1e-6,
                   f"reaped={ts_reap} released={ts_release}")
+        gate_ev = next((e for e in done.get("events", [])
+                        if e["event"] == "cancel_before_gate"), None)
         print(f"  >> {label} pre_cancel_state={pre_state} gate_race_won={won_gate} "
+              f"phase={(gate_ev or {}).get('detail', {}).get('phase')} "
               f"events={events}")
         print(f"     reason: {done.get('failure_reason')}")
 
@@ -443,6 +518,7 @@ def test_cancel_race(client: Client, E: int, iterations: int, rep: Report) -> No
                   pdone["state"] == "succeeded" and (pdone.get("ops_per_second") or 0) > 0,
                   f"state={pdone['state']} ops/s={pdone.get('ops_per_second')} "
                   f"reason={pdone.get('failure_reason')} cpus={pdone.get('bound_cpus')}")
+        validate_windowed_benchmark(pdone, rep, f"{label}探针")
         print(f"  >> {label} probe cpus={pdone.get('bound_cpus')} "
               f"ops/s={pdone.get('ops_per_second')}")
 
@@ -454,11 +530,150 @@ def test_cancel_race(client: Client, E: int, iterations: int, rep: Report) -> No
     return race_wins
 
 
+def test_slow_ready(client: Client, delay_ms: int, rep: Report) -> None:
+    """Server runs with BENCH_WORKER_FAKE_READY_DELAY_MS=delay_ms: jobs must
+    still succeed, and the reported prep time must expose the slow ready path."""
+    print(f"\n== 5. 慢就绪（每 worker 就绪延迟 {delay_ms}ms，准备时限内） ==")
+    st, job = client.request("POST", "/jobs",
+                             {"duration_seconds": 1.0, "physical_cores": 1,
+                              "name": "slow-ready"})
+    rep.check("慢就绪作业提交 201", st == 201, f"status={st}")
+    done = client.wait_terminal(job["id"], timeout=60)
+    rep.check("慢就绪作业终态 succeeded", done["state"] == "succeeded",
+              f"state={done['state']} reason={done.get('failure_reason')}")
+    bench = done.get("benchmark") or {}
+    prep = bench.get("prep_seconds")
+    threshold = delay_ms / 1000.0 * 0.8
+    rep.check(f"准备耗时反映慢就绪（>= {threshold:.2f}s）",
+              isinstance(prep, (int, float)) and prep >= threshold,
+              f"prep_seconds={prep} (注入延迟 {delay_ms}ms)")
+    ready_ev = next((e for e in done.get("events", [])
+                     if e["event"] == "workers_ready"), None)
+    offsets = [p.get("ready_offset_seconds") for p in
+               (ready_ev or {}).get("detail", {}).get("per_cpu", [])]
+    rep.check("workers_ready 事件含逐 CPU 就绪偏移且均达到注入延迟",
+              bool(offsets) and all(o >= threshold for o in offsets),
+              f"ready_offsets={offsets}")
+    validate_windowed_benchmark(done, rep, "慢就绪作业")
+    print(f"  >> prep_seconds={prep} ready_offsets={offsets} "
+          f"ops/s={done.get('ops_per_second')}")
+
+    # Cancel during the (artificially slow) prep phase: deterministic
+    # "cancel before the run permission while workers are still getting
+    # ready" — the whole group must never sample.
+    st, job2 = client.request("POST", "/jobs",
+                              {"duration_seconds": 5.0, "physical_cores": 1,
+                               "name": "slow-ready-cancel-in-prep"})
+    rep.check("慢就绪-准备中取消作业提交 201", st == 201, f"status={st}")
+    jid2 = job2["id"]
+    t0 = time.time()
+    spawned = False
+    while time.time() - t0 < 8:
+        _s, cur = client.request("GET", f"/jobs/{jid2}")
+        evs = {e["event"] for e in cur.get("events", [])}
+        if "child_spawned" in evs and "workers_ready" not in evs:
+            spawned = True
+            break
+        if cur.get("state") in TERMINAL:
+            break
+        time.sleep(0.005)
+    rep.check("取消落在准备阶段（子进程已起、worker 未就绪）", spawned,
+              f"events={sorted(evs)}")
+    cs, cancel_resp = client.request("POST", f"/jobs/{jid2}/cancel")
+    rep.check("准备阶段取消受理 (cancel_accepted=true)",
+              cs == 200 and isinstance(cancel_resp, dict)
+              and cancel_resp.get("cancel_accepted") is True,
+              f"status={cs}")
+    done2 = client.wait_settled(jid2, timeout=30)
+    events2 = event_order(done2)
+    rep.check("准备阶段取消 => cancelled 且整组未采样",
+              done2["state"] == "cancelled"
+              and "cancel_before_gate" in events2
+              and "start_gate_opened" not in events2
+              and "sampling_window_opened" not in events2
+              and "benchmark_finished" not in events2
+              and done2.get("ops_per_second") is None,
+              f"state={done2['state']} events={events2}")
+    ts_reap = event_ts(done2, "child_reaped")
+    ts_release = event_ts(done2, "cores_released")
+    rep.check("准备阶段取消 => 先回收子进程再释放核",
+              ts_reap is not None and ts_release is not None
+              and ts_reap <= ts_release + 1e-6,
+              f"reaped={ts_reap} released={ts_release}")
+    print(f"  >> cancel-in-prep events={events2}")
+
+
+def test_prep_timeout_scenario(client: Client, E: int, rep: Report) -> None:
+    """Standalone scenario for a server whose fake ready delay exceeds
+    BENCH_PREP_TIMEOUT_SECONDS: every job must fail with 准备超时, be reaped
+    before cores are released, and the scheduler must keep dispatching."""
+    print("\n== 6. 准备超时（注入就绪延迟 > 准备时限） ==")
+    prev_release_ts: float | None = None
+    for i in range(2):
+        label = f"prep-timeout#{i+1}"
+        st, job = client.request("POST", "/jobs",
+                                 {"duration_seconds": 5.0, "physical_cores": 1,
+                                  "name": f"prep-timeout-{i}"})
+        rep.check(f"{label}: 提交返回 201", st == 201, f"status={st}")
+        done = client.wait_settled(job["id"], timeout=60)
+        events = event_order(done)
+        rep.check(f"{label}: 作业终态 failed", done["state"] == "failed",
+                  f"state={done['state']} events={events}")
+        reason = done.get("failure_reason") or ""
+        rep.check(f"{label}: 失败原因为准备超时/未就绪",
+                  "准备超时" in reason or "未就绪" in reason,
+                  reason[:300])
+        rep.check(f"{label}: 事件链含 prep_failed 或 prep_watchdog_timeout",
+                  "prep_failed" in events or "prep_watchdog_timeout" in events,
+                  f"events={events}")
+        rep.check(f"{label}: 领核后失败 => 未开闸/未开窗/未采样",
+                  "cores_allocated" in events
+                  and "start_gate_opened" not in events
+                  and "sampling_window_opened" not in events
+                  and done.get("ops_per_second") is None,
+                  f"events={events}")
+        ts_reap = event_ts(done, "child_reaped")
+        ts_release = event_ts(done, "cores_released")
+        rep.check(f"{label}: 先回收子进程再释放核",
+                  ts_reap is not None and ts_release is not None
+                  and ts_reap <= ts_release + 1e-6,
+                  f"reaped={ts_reap} released={ts_release}")
+        print(f"  >> {label} reason: {reason[:200]}")
+        if i == 0:
+            prev_release_ts = ts_release
+        else:
+            # The second job was dispatched AFTER the first failed: proof the
+            # scheduler keeps dispatching other jobs after a prep failure.
+            rep.check("准备超时后新作业照常派工（再次领核进入 starting）",
+                      "cores_allocated" in events and "child_spawned" in events,
+                      f"events={events}")
+            t1 = event_ts(done, "cores_allocated")
+            rep.check("新作业领核不早于上一作业释放核",
+                      t1 is not None and prev_release_ts is not None
+                      and t1 + 1e-6 >= prev_release_ts,
+                      f"allocated={t1} prev_released={prev_release_ts}")
+
+    _s, topo_after = client.request("GET", "/api/topology")
+    free_total = sum(n["free_whole_cores"] for n in topo_after["nodes"])
+    rep.check("两次准备超时后空闲整核恢复为 E", free_total == E,
+              f"free={free_total} E={E}")
+    time.sleep(0.8)
+    leftovers = find_bench_workers()
+    rep.check("准备超时后无残留 app.bench_worker 子进程", not leftovers,
+              f"leftovers={leftovers[:5]}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default="http://127.0.0.1:8000")
     ap.add_argument("--cancel-iterations", type=int, default=2)
     ap.add_argument("--report", default=None)
+    ap.add_argument("--slow-ready-ms", type=int, default=0,
+                    help="服务端注入了 BENCH_WORKER_FAKE_READY_DELAY_MS 时，"
+                         "额外校验慢就绪可见性（作业仍应成功）")
+    ap.add_argument("--prep-timeout-check", action="store_true",
+                    help="只跑准备超时场景（服务端应配置 注入就绪延迟 > "
+                         "BENCH_PREP_TIMEOUT_SECONDS）")
     args = ap.parse_args()
 
     client = Client(args.base_url)
@@ -505,10 +720,15 @@ def main() -> int:
         print(f"\nSUMMARY: {passed} passed, {failed} failed")
         return 1
 
-    test_concurrent(client, topo, core_map, affinity, online, E, rep)
-    test_queue(client, E, rep)
-    test_rejection(client, E, rep)
-    test_cancel_race(client, E, args.cancel_iterations, rep)
+    if args.prep_timeout_check:
+        test_prep_timeout_scenario(client, E, rep)
+    else:
+        test_concurrent(client, topo, core_map, affinity, online, E, rep)
+        test_queue(client, E, rep)
+        test_rejection(client, E, rep)
+        test_cancel_race(client, E, args.cancel_iterations, rep)
+        if args.slow_ready_ms > 0:
+            test_slow_ready(client, args.slow_ready_ms, rep)
 
     passed, failed = rep.summary()
     elapsed = time.time() - rep.started

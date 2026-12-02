@@ -41,10 +41,32 @@ class Settings:
     output_drain_timeout_seconds: float = 10.0
     # Poll interval for the scheduler wake fallback (seconds).
     scheduler_tick_seconds: float = 0.25
+    # Prep deadline (seconds), measured from core-lease acquisition: every
+    # per-CPU worker must be forked, pinned, self-verified and reported ready
+    # within this budget, otherwise the job fails with a prep-timeout reason.
+    prep_timeout_seconds: float = 10.0
+    # Lead time (ms) between the run permission (GO) and the opening of the
+    # shared sampling window, so every worker can receive the start token and
+    # sleep until the window begins.
+    window_lead_ms: int = 50
+    # Parent-side slack beyond the prep deadline before the benchmark child
+    # is declared wedged (the child normally reports its own, more detailed
+    # prep timeout first).
+    prep_watchdog_slack_seconds: float = 15.0
+    # Extra slack beyond window_lead + duration before a running benchmark
+    # child is declared wedged and killed.
+    run_watchdog_extra_seconds: float = 30.0
+    # Self-test hook: each per-CPU worker sleeps this long before reporting
+    # ready, simulating a slow pin/ready path.  Default 0 in production.
+    worker_fake_ready_delay_ms: int = 0
 
     @property
     def startup_gate_delay_seconds(self) -> float:
         return max(0.0, self.startup_gate_delay_ms) / 1000.0
+
+    @property
+    def window_lead_seconds(self) -> float:
+        return max(0.0, self.window_lead_ms) / 1000.0
 
 
 settings = Settings(
@@ -55,4 +77,9 @@ settings = Settings(
     max_jobs=_env_int("JOB_MAX_RECORDS", 1000),
     startup_gate_delay_ms=_env_int("JOB_STARTUP_GATE_DELAY_MS", 0),
     cancel_grace_seconds=_env_float("JOB_CANCEL_GRACE_SECONDS", 5.0),
+    prep_timeout_seconds=_env_float("BENCH_PREP_TIMEOUT_SECONDS", 10.0),
+    window_lead_ms=_env_int("BENCH_WINDOW_LEAD_MS", 50),
+    prep_watchdog_slack_seconds=_env_float("BENCH_PREP_WATCHDOG_SLACK_SECONDS", 15.0),
+    run_watchdog_extra_seconds=_env_float("BENCH_RUN_WATCHDOG_EXTRA_SECONDS", 30.0),
+    worker_fake_ready_delay_ms=_env_int("BENCH_WORKER_FAKE_READY_DELAY_MS", 0),
 )

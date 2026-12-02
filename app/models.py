@@ -65,6 +65,43 @@ class JobEvent(BaseModel):
     detail: dict = Field(default_factory=dict)
 
 
+class PerCpuSample(BaseModel):
+    cpu: int = Field(description="逻辑 CPU 编号")
+    operations: int = Field(description="该 CPU 在采样窗口内开始并完成的运算数")
+    first_op_delay_ms: float | None = Field(
+        default=None,
+        description="该 CPU 首次运算相对窗口起点的偏差（毫秒）；窗口内无运算时为 null",
+    )
+    bound_cpus: list[int] = Field(
+        default_factory=list,
+        description="worker 就绪时自检回读的亲和掩码（应恰为 [cpu]）",
+    )
+
+
+class BenchmarkDetail(BaseModel):
+    benchmark: str = Field(description="内置基准负载标识")
+    prep_seconds: float | None = Field(
+        default=None,
+        description="准备耗时（秒）：fork 全部 worker、各自绑核校验并全员就绪所用时间",
+    )
+    prep_timeout_seconds: float = Field(description="配置的准备时限（秒，自领核时刻起算）")
+    window_seconds: float | None = Field(
+        default=None, description="全组共享采样窗口长度（秒，单调时钟，等于请求的运行秒数）"
+    )
+    window_start_monotonic: float | None = Field(
+        default=None, description="采样窗口起点（CLOCK_MONOTONIC 秒）"
+    )
+    window_end_monotonic: float | None = Field(
+        default=None, description="采样窗口终点（CLOCK_MONOTONIC 秒）"
+    )
+    window_start_at: str | None = Field(default=None, description="采样窗口起点（UTC 墙钟）")
+    window_end_at: str | None = Field(default=None, description="采样窗口终点（UTC 墙钟）")
+    per_cpu: list[PerCpuSample] = Field(
+        default_factory=list,
+        description="各逻辑 CPU 的首次运算偏差与窗口内运算数",
+    )
+
+
 class JobOut(BaseModel):
     id: str = Field(description="作业 ID，用于查询 / 取消")
     name: str | None = None
@@ -79,9 +116,19 @@ class JobOut(BaseModel):
         description="基准子进程实际绑定的逻辑 CPU 列表（所分配整核的全部兄弟线程）",
     )
     pid: int | None = Field(default=None, description="基准子进程 PID")
-    ops_per_second: float | None = Field(default=None, description="聚合每秒完成运算次数")
-    total_operations: int | None = None
-    elapsed_seconds: float | None = None
+    ops_per_second: float | None = Field(
+        default=None, description="聚合每秒完成运算次数（全组窗口内运算总数 / 窗口长度）"
+    )
+    total_operations: int | None = Field(
+        default=None, description="全组在采样窗口内开始并完成的运算总数"
+    )
+    elapsed_seconds: float | None = Field(
+        default=None, description="采样窗口长度（秒，单调时钟）"
+    )
+    benchmark: BenchmarkDetail | None = Field(
+        default=None,
+        description="窗口化采样详情：准备耗时、采样起止、各 CPU 首次运算偏差与运算数",
+    )
     failure_reason: str | None = Field(default=None, description="失败 / 拒绝派工原因")
     created_at: str
     started_at: str | None = None

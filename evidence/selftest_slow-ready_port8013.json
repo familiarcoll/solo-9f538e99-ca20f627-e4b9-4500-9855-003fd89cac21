@@ -1,0 +1,568 @@
+{
+  "base_url": "http://127.0.0.1:8013",
+  "elapsed_seconds": 10.878099203109741,
+  "passed": 112,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "GET /docs 返回 200 且为 Swagger 页面",
+      "ok": true,
+      "detail": "bytes=891"
+    },
+    {
+      "name": "/docs 引用本地 vendored Swagger 资源（离线可用）",
+      "ok": true,
+      "detail": "local_ref=True cdn_ref=False"
+    },
+    {
+      "name": "本地 swagger-ui-bundle.js 可下载且体积正常",
+      "ok": true,
+      "detail": "status=200 bytes=1466324 ctype=text/javascript; charset=utf-8"
+    },
+    {
+      "name": "本地 swagger-ui.css 可下载",
+      "ok": true,
+      "detail": "status=200 bytes=154985"
+    },
+    {
+      "name": "OpenAPI 包含提交/查询/取消/拓扑路由（含 /api 别名）",
+      "ok": true,
+      "detail": "status=200, missing=[]"
+    },
+    {
+      "name": "/health 正常",
+      "ok": true,
+      "detail": "{\"status\": \"ok\", \"service\": \"cpu-whole-core-scheduler\", \"version\": \"1.0.0\", \"time\": \"2026-12-02T06:55:12+00:00\", \"active_jobs\": 0, \"queued_jobs\": 0, \"eligible_whole_cores\": 6}"
+    },
+    {
+      "name": "未知作业返回 404",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "name": "并发提交返回 201",
+      "ok": true,
+      "detail": "status=201 body=c1b8ea504de2"
+    },
+    {
+      "name": "并发提交返回 201",
+      "ok": true,
+      "detail": "status=201 body=05e60bb68c0c"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 作业终态 succeeded",
+      "ok": true,
+      "detail": "state=succeeded reason=None"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): ops_per_second 为正数",
+      "ok": true,
+      "detail": "ops/s=11642.0, total=23284, elapsed=2.0"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 分配核数 == 请求 3",
+      "ok": true,
+      "detail": "allocated=3 requested=3"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 核 (0, 0, 4) 上报逻辑CPU与拓扑兄弟线程一致",
+      "ok": true,
+      "detail": "reported=[6, 7] topo=[6, 7]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 核 (0, 0, 5) 上报逻辑CPU与拓扑兄弟线程一致",
+      "ok": true,
+      "detail": "reported=[8, 9] topo=[8, 9]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 核 (0, 0, 6) 上报逻辑CPU与拓扑兄弟线程一致",
+      "ok": true,
+      "detail": "reported=[10, 11] topo=[10, 11]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 只使用同一个 NUMA 节点",
+      "ok": true,
+      "detail": "nodes=[0]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): bound_cpus 等于所分配整核的全部兄弟线程",
+      "ok": true,
+      "detail": "bound=[6, 7, 8, 9, 10, 11] expected=[6, 7, 8, 9, 10, 11]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 绑定 CPU 全部在线且在服务亲和掩码内",
+      "ok": true,
+      "detail": "bound=[6, 7, 8, 9, 10, 11]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+      "ok": true,
+      "detail": "benchmark={\"benchmark\": \"cpu-mixed-xorshift-fp-v2-windowed\", \"prep_seconds\": 0.409946, \"prep_timeout_seconds\": 10.0, \"window_seconds\": 2.0, \"window_start_monotonic\": 1540826.027573, \"window_end_monotonic\": 1540828.027573, \"window_"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 采样窗口长度 == 请求运行秒数",
+      "ok": true,
+      "detail": "window=2.0s duration=2.0s"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 准备耗时非负且在配置时限内",
+      "ok": true,
+      "detail": "prep=0.409946s timeout=10.0s"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+      "ok": true,
+      "detail": "per_cpu=[6, 7, 8, 9, 10, 11] bound=[6, 7, 8, 9, 10, 11] ops=[3839, 3873, 4226, 4004, 3339, 4003]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+      "ok": true,
+      "detail": "first_op_delay_ms=[0.468, 0.128, 0.128, 0.129, 0.149, 0.151]"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): total_operations == Σ per_cpu.operations",
+      "ok": true,
+      "detail": "total=23284 sum=23284"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): ops/s == 窗口内总运算数 / 窗口长度",
+      "ok": true,
+      "detail": "ops/s=11642.0 expected=11642.000"
+    },
+    {
+      "name": "并发作业A(c1b8ea504de2): 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 作业终态 succeeded",
+      "ok": true,
+      "detail": "state=succeeded reason=None"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): ops_per_second 为正数",
+      "ok": true,
+      "detail": "ops/s=11675.0, total=23350, elapsed=2.0"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 分配核数 == 请求 3",
+      "ok": true,
+      "detail": "allocated=3 requested=3"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 核 (0, 0, 0) 上报逻辑CPU与拓扑兄弟线程一致",
+      "ok": true,
+      "detail": "reported=[0, 1] topo=[0, 1]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 核 (0, 0, 1) 上报逻辑CPU与拓扑兄弟线程一致",
+      "ok": true,
+      "detail": "reported=[2, 3] topo=[2, 3]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 核 (0, 0, 2) 上报逻辑CPU与拓扑兄弟线程一致",
+      "ok": true,
+      "detail": "reported=[4, 5] topo=[4, 5]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 只使用同一个 NUMA 节点",
+      "ok": true,
+      "detail": "nodes=[0]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): bound_cpus 等于所分配整核的全部兄弟线程",
+      "ok": true,
+      "detail": "bound=[0, 1, 2, 3, 4, 5] expected=[0, 1, 2, 3, 4, 5]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 绑定 CPU 全部在线且在服务亲和掩码内",
+      "ok": true,
+      "detail": "bound=[0, 1, 2, 3, 4, 5]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+      "ok": true,
+      "detail": "benchmark={\"benchmark\": \"cpu-mixed-xorshift-fp-v2-windowed\", \"prep_seconds\": 0.407416, \"prep_timeout_seconds\": 10.0, \"window_seconds\": 2.0, \"window_start_monotonic\": 1540826.010103, \"window_end_monotonic\": 1540828.010103, \"window_"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 采样窗口长度 == 请求运行秒数",
+      "ok": true,
+      "detail": "window=2.0s duration=2.0s"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 准备耗时非负且在配置时限内",
+      "ok": true,
+      "detail": "prep=0.407416s timeout=10.0s"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+      "ok": true,
+      "detail": "per_cpu=[0, 1, 2, 3, 4, 5] bound=[0, 1, 2, 3, 4, 5] ops=[3910, 3661, 3956, 4013, 3928, 3882]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+      "ok": true,
+      "detail": "first_op_delay_ms=[0.158, 0.158, 0.393, 0.393, 0.393, 0.394]"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): total_operations == Σ per_cpu.operations",
+      "ok": true,
+      "detail": "total=23350 sum=23350"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): ops/s == 窗口内总运算数 / 窗口长度",
+      "ok": true,
+      "detail": "ops/s=11675.0 expected=11675.000"
+    },
+    {
+      "name": "并发作业B(05e60bb68c0c): 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "并发两作业绑定的逻辑 CPU 集合互不相交",
+      "ok": true,
+      "detail": "A=[6, 7, 8, 9, 10, 11] B=[0, 1, 2, 3, 4, 5]"
+    },
+    {
+      "name": "并发两作业占用的物理整核互不相交",
+      "ok": true,
+      "detail": "A_cores=[(0, 0, 4), (0, 0, 5), (0, 0, 6)] B_cores=[(0, 0, 0), (0, 0, 1), (0, 0, 2)]"
+    },
+    {
+      "name": "两作业合计占用不超过可分配整核数",
+      "ok": true,
+      "detail": "used=6 E=6"
+    },
+    {
+      "name": "提交占满整节点的 Q1 返回 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "Q1 已分配全部 E 个整核",
+      "ok": true,
+      "detail": "allocated=6 E=6"
+    },
+    {
+      "name": "提交 Q2 返回 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "Q1 正常 succeeded",
+      "ok": true,
+      "detail": "state=succeeded reason=None"
+    },
+    {
+      "name": "Q1: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+      "ok": true,
+      "detail": "benchmark={\"benchmark\": \"cpu-mixed-xorshift-fp-v2-windowed\", \"prep_seconds\": 0.416226, \"prep_timeout_seconds\": 10.0, \"window_seconds\": 1.5, \"window_start_monotonic\": 1540828.644146, \"window_end_monotonic\": 1540830.144146, \"window_"
+    },
+    {
+      "name": "Q1: 采样窗口长度 == 请求运行秒数",
+      "ok": true,
+      "detail": "window=1.5s duration=1.5s"
+    },
+    {
+      "name": "Q1: 准备耗时非负且在配置时限内",
+      "ok": true,
+      "detail": "prep=0.416226s timeout=10.0s"
+    },
+    {
+      "name": "Q1: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+      "ok": true,
+      "detail": "per_cpu=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] bound=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] ops=[2764, 2753, 2890, 2740, 2840, 2859, 2874, 2883, 2773, 2737, 2804, 2965]"
+    },
+    {
+      "name": "Q1: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+      "ok": true,
+      "detail": "first_op_delay_ms=[0.15, 0.157, 0.15, 0.152, 0.173, 0.173, 0.175, 0.175, 0.934, 0.175, 0.175, 0.184]"
+    },
+    {
+      "name": "Q1: total_operations == Σ per_cpu.operations",
+      "ok": true,
+      "detail": "total=33882 sum=33882"
+    },
+    {
+      "name": "Q1: ops/s == 窗口内总运算数 / 窗口长度",
+      "ok": true,
+      "detail": "ops/s=22588.0 expected=22588.000"
+    },
+    {
+      "name": "Q1: 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "Q1 先回收子进程再释放核（事件顺序 child_reaped < cores_released）",
+      "ok": true,
+      "detail": "reaped=1796194517.1421022 released=1796194517.1421614"
+    },
+    {
+      "name": "Q2 曾处于 queued 等待",
+      "ok": true,
+      "detail": "采样到 queued 状态"
+    },
+    {
+      "name": "Q2 在 Q1 释放核后启动并 succeeded",
+      "ok": true,
+      "detail": "state=succeeded reason=None"
+    },
+    {
+      "name": "Q2 分配时刻不早于 Q1 释放时刻（核未提前腾退）",
+      "ok": true,
+      "detail": "Q2_allocated=1796194517.1422322 Q1_released=1796194517.1421614"
+    },
+    {
+      "name": "Q2 绑定 1 个整核且 ops>0",
+      "ok": true,
+      "detail": "cores=1 ops/s=21943.0"
+    },
+    {
+      "name": "Q2: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+      "ok": true,
+      "detail": "benchmark={\"benchmark\": \"cpu-mixed-xorshift-fp-v2-windowed\", \"prep_seconds\": 0.404007, \"prep_timeout_seconds\": 10.0, \"window_seconds\": 1.0, \"window_start_monotonic\": 1540830.749992, \"window_end_monotonic\": 1540831.749992, \"window_"
+    },
+    {
+      "name": "Q2: 采样窗口长度 == 请求运行秒数",
+      "ok": true,
+      "detail": "window=1.0s duration=1.0s"
+    },
+    {
+      "name": "Q2: 准备耗时非负且在配置时限内",
+      "ok": true,
+      "detail": "prep=0.404007s timeout=10.0s"
+    },
+    {
+      "name": "Q2: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+      "ok": true,
+      "detail": "per_cpu=[0, 1] bound=[0, 1] ops=[11026, 10917]"
+    },
+    {
+      "name": "Q2: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+      "ok": true,
+      "detail": "first_op_delay_ms=[0.113, 0.118]"
+    },
+    {
+      "name": "Q2: total_operations == Σ per_cpu.operations",
+      "ok": true,
+      "detail": "total=21943 sum=21943"
+    },
+    {
+      "name": "Q2: ops/s == 窗口内总运算数 / 窗口长度",
+      "ok": true,
+      "detail": "ops/s=21943.0 expected=21943.000"
+    },
+    {
+      "name": "Q2: 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "全部作业结束后空闲整核恢复为 E",
+      "ok": true,
+      "detail": "free=6 E=6"
+    },
+    {
+      "name": "提交 7 核请求返回 201（作业级失败而非 422）",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "超额作业终态为 failed",
+      "ok": true,
+      "detail": "state=failed"
+    },
+    {
+      "name": "失败原因说明无法在同一 NUMA 节点凑齐整核/掩码限制",
+      "ok": true,
+      "detail": "请求 7 个物理整核，但各 NUMA 节点在服务进程亲和掩码内可凑出的整核数为 {0: 6}；没有任何同一 NUMA 节点能提供 7 个全部满足『同核在线逻辑CPU均在掩码内』的整核"
+    },
+    {
+      "name": "被拒作业未绑定任何 CPU",
+      "ok": true,
+      "detail": "bound=[]"
+    },
+    {
+      "name": "cancel#1: 提交返回 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "cancel#1: 取消接口受理 (HTTP 200, cancel_accepted=true)",
+      "ok": true,
+      "detail": "status=200 resp={'cancel_accepted': True, 'message': '取消已受理；将在安全检查点停止派发并终止子进程，回收后释放整核', 'job': {'id': 'b83bc8290123', 'name': 'cancel-race-0', 'duration_seconds': 30.0, 'physical_cores': 1, 'state': 'running', 'cancel_requested': True, "
+    },
+    {
+      "name": "cancel#1: 重复取消幂等返回 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel#1: 作业终态 cancelled",
+      "ok": true,
+      "detail": "state=cancelled events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']"
+    },
+    {
+      "name": "cancel#1: 取消后未派发跑分（无 benchmark_finished/开闸）",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']"
+    },
+    {
+      "name": "cancel#1: 事件链包含 cancel_requested、child_reaped、cores_released",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']"
+    },
+    {
+      "name": "cancel#1: 先回收子进程再释放核",
+      "ok": true,
+      "detail": "reaped=1796194519.2429962 released=1796194519.2431633"
+    },
+    {
+      "name": "cancel#1: 取消回收后空闲整核恢复为 E=6",
+      "ok": true,
+      "detail": "free=6"
+    },
+    {
+      "name": "cancel#1: 取消后探针作业提交 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "cancel#1: 探针作业 succeeded 且 ops>0（腾核可用）",
+      "ok": true,
+      "detail": "state=succeeded ops/s=23152.0 reason=None cpus=[0, 1]"
+    },
+    {
+      "name": "cancel#1探针: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+      "ok": true,
+      "detail": "benchmark={\"benchmark\": \"cpu-mixed-xorshift-fp-v2-windowed\", \"prep_seconds\": 0.404058, \"prep_timeout_seconds\": 10.0, \"window_seconds\": 1.0, \"window_start_monotonic\": 1540832.848147, \"window_end_monotonic\": 1540833.848147, \"window_"
+    },
+    {
+      "name": "cancel#1探针: 采样窗口长度 == 请求运行秒数",
+      "ok": true,
+      "detail": "window=1.0s duration=1.0s"
+    },
+    {
+      "name": "cancel#1探针: 准备耗时非负且在配置时限内",
+      "ok": true,
+      "detail": "prep=0.404058s timeout=10.0s"
+    },
+    {
+      "name": "cancel#1探针: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+      "ok": true,
+      "detail": "per_cpu=[0, 1] bound=[0, 1] ops=[11442, 11710]"
+    },
+    {
+      "name": "cancel#1探针: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+      "ok": true,
+      "detail": "first_op_delay_ms=[0.169, 0.188]"
+    },
+    {
+      "name": "cancel#1探针: total_operations == Σ per_cpu.operations",
+      "ok": true,
+      "detail": "total=23152 sum=23152"
+    },
+    {
+      "name": "cancel#1探针: ops/s == 窗口内总运算数 / 窗口长度",
+      "ok": true,
+      "detail": "ops/s=23152.0 expected=23152.000"
+    },
+    {
+      "name": "cancel#1探针: 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "系统中无残留 app.bench_worker 子进程",
+      "ok": true,
+      "detail": "leftovers=[]"
+    },
+    {
+      "name": "慢就绪作业提交 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "慢就绪作业终态 succeeded",
+      "ok": true,
+      "detail": "state=succeeded reason=None"
+    },
+    {
+      "name": "准备耗时反映慢就绪（>= 0.32s）",
+      "ok": true,
+      "detail": "prep_seconds=0.403553 (注入延迟 400ms)"
+    },
+    {
+      "name": "workers_ready 事件含逐 CPU 就绪偏移且均达到注入延迟",
+      "ok": true,
+      "detail": "ready_offsets=[0.402125, 0.403349]"
+    },
+    {
+      "name": "慢就绪作业: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细）",
+      "ok": true,
+      "detail": "benchmark={\"benchmark\": \"cpu-mixed-xorshift-fp-v2-windowed\", \"prep_seconds\": 0.403553, \"prep_timeout_seconds\": 10.0, \"window_seconds\": 1.0, \"window_start_monotonic\": 1540835.1973, \"window_end_monotonic\": 1540836.1973, \"window_star"
+    },
+    {
+      "name": "慢就绪作业: 采样窗口长度 == 请求运行秒数",
+      "ok": true,
+      "detail": "window=1.0s duration=1.0s"
+    },
+    {
+      "name": "慢就绪作业: 准备耗时非负且在配置时限内",
+      "ok": true,
+      "detail": "prep=0.403553s timeout=10.0s"
+    },
+    {
+      "name": "慢就绪作业: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0",
+      "ok": true,
+      "detail": "per_cpu=[0, 1] bound=[0, 1] ops=[11632, 11410]"
+    },
+    {
+      "name": "慢就绪作业: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms)",
+      "ok": true,
+      "detail": "first_op_delay_ms=[0.172, 0.169]"
+    },
+    {
+      "name": "慢就绪作业: total_operations == Σ per_cpu.operations",
+      "ok": true,
+      "detail": "total=23042 sum=23042"
+    },
+    {
+      "name": "慢就绪作业: ops/s == 窗口内总运算数 / 窗口长度",
+      "ok": true,
+      "detail": "ops/s=23042.0 expected=23042.000"
+    },
+    {
+      "name": "慢就绪作业: 事件链含 workers_ready → sampling_window_opened → benchmark_finished",
+      "ok": true,
+      "detail": "events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']"
+    },
+    {
+      "name": "慢就绪-准备中取消作业提交 201",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "取消落在准备阶段（子进程已起、worker 未就绪）",
+      "ok": true,
+      "detail": "events=['accepted', 'affinity_bound', 'child_spawned', 'child_spawning', 'cores_allocated']"
+    },
+    {
+      "name": "准备阶段取消受理 (cancel_accepted=true)",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "准备阶段取消 => cancelled 且整组未采样",
+      "ok": true,
+      "detail": "state=cancelled events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'cancel_requested', 'cancel_before_gate', 'child_reaped', 'cores_released', 'terminal']"
+    },
+    {
+      "name": "准备阶段取消 => 先回收子进程再释放核",
+      "ok": true,
+      "detail": "reaped=1796194523.1769526 released=1796194523.177068"
+    }
+  ]
+}

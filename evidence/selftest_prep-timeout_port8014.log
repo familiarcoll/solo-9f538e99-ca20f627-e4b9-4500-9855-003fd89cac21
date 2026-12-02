@@ -1,0 +1,43 @@
+Self-test against http://127.0.0.1:8014  (python 3.11.2)
+health: {"status": "ok", "service": "cpu-whole-core-scheduler", "version": "1.0.0", "time": "2026-12-02T06:56:05+00:00", "active_jobs": 0, "queued_jobs": 0, "eligible_whole_cores": 6}
+[PASS] GET /docs 返回 200 且为 Swagger 页面 — bytes=891
+[PASS] /docs 引用本地 vendored Swagger 资源（离线可用） — local_ref=True cdn_ref=False
+[PASS] 本地 swagger-ui-bundle.js 可下载且体积正常 — status=200 bytes=1466324 ctype=text/javascript; charset=utf-8
+[PASS] 本地 swagger-ui.css 可下载 — status=200 bytes=154985
+
+== 0. OpenAPI / 健康检查 / 404 ==
+[PASS] OpenAPI 包含提交/查询/取消/拓扑路由（含 /api 别名） — status=200, missing=[]
+[PASS] /health 正常 — {"status": "ok", "service": "cpu-whole-core-scheduler", "version": "1.0.0", "time": "2026-12-02T06:56:05+00:00", "active_jobs": 0, "queued_jobs": 0, "eligible_whole_cores": 6}
+[PASS] 未知作业返回 404 — status=404
+topology: online=12 cpus affinity=12 cpus eligible_total=6 per_node={0: 6}
+  NUMA0: 6 cores, 6 eligible, 6 free
+    - pkg0 core0 logical_cpus=[0,1] allocatable
+    - pkg0 core1 logical_cpus=[2,3] allocatable
+    - pkg0 core2 logical_cpus=[4,5] allocatable
+    - pkg0 core4 logical_cpus=[6,7] allocatable
+    - pkg0 core5 logical_cpus=[8,9] allocatable
+    - pkg0 core6 logical_cpus=[10,11] allocatable
+
+== 6. 准备超时（注入就绪延迟 > 准备时限） ==
+[PASS] prep-timeout#1: 提交返回 201 — status=201
+[PASS] prep-timeout#1: 作业终态 failed — state=failed events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] prep-timeout#1: 失败原因为准备超时/未就绪 — 基准准备失败：准备超时：1540879.301 的时限到期，逻辑CPU [0, 1] 的 worker 未就绪（已就绪 []）
+[PASS] prep-timeout#1: 事件链含 prep_failed 或 prep_watchdog_timeout — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] prep-timeout#1: 领核后失败 => 未开闸/未开窗/未采样 — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] prep-timeout#1: 先回收子进程再释放核 — reaped=1796194566.2227755 released=1796194566.2229028
+  >> prep-timeout#1 reason: 基准准备失败：准备超时：1540879.301 的时限到期，逻辑CPU [0, 1] 的 worker 未就绪（已就绪 []）
+[PASS] prep-timeout#2: 提交返回 201 — status=201
+[PASS] prep-timeout#2: 作业终态 failed — state=failed events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] prep-timeout#2: 失败原因为准备超时/未就绪 — 基准准备失败：准备超时：1540880.352 的时限到期，逻辑CPU [0, 1] 的 worker 未就绪（已就绪 []）
+[PASS] prep-timeout#2: 事件链含 prep_failed 或 prep_watchdog_timeout — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] prep-timeout#2: 领核后失败 => 未开闸/未开窗/未采样 — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] prep-timeout#2: 先回收子进程再释放核 — reaped=1796194567.2722852 released=1796194567.2724092
+  >> prep-timeout#2 reason: 基准准备失败：准备超时：1540880.352 的时限到期，逻辑CPU [0, 1] 的 worker 未就绪（已就绪 []）
+[PASS] 准备超时后新作业照常派工（再次领核进入 starting） — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'prep_failed', 'terminal', 'child_reaped', 'cores_released']
+[PASS] 新作业领核不早于上一作业释放核 — allocated=1796194566.2594662 prev_released=1796194566.2229028
+[PASS] 两次准备超时后空闲整核恢复为 E — free=6 E=6
+[PASS] 准备超时后无残留 app.bench_worker 子进程 — leftovers=[]
+
+====================================================================
+SELF-TEST SUMMARY: 23 passed, 0 failed, elapsed 3.0s
+report written to evidence/selftest_prep-timeout_port8014.json

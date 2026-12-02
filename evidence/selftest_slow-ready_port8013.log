@@ -1,0 +1,151 @@
+Self-test against http://127.0.0.1:8013  (python 3.11.2)
+health: {"status": "ok", "service": "cpu-whole-core-scheduler", "version": "1.0.0", "time": "2026-12-02T06:55:12+00:00", "active_jobs": 0, "queued_jobs": 0, "eligible_whole_cores": 6}
+[PASS] GET /docs 返回 200 且为 Swagger 页面 — bytes=891
+[PASS] /docs 引用本地 vendored Swagger 资源（离线可用） — local_ref=True cdn_ref=False
+[PASS] 本地 swagger-ui-bundle.js 可下载且体积正常 — status=200 bytes=1466324 ctype=text/javascript; charset=utf-8
+[PASS] 本地 swagger-ui.css 可下载 — status=200 bytes=154985
+
+== 0. OpenAPI / 健康检查 / 404 ==
+[PASS] OpenAPI 包含提交/查询/取消/拓扑路由（含 /api 别名） — status=200, missing=[]
+[PASS] /health 正常 — {"status": "ok", "service": "cpu-whole-core-scheduler", "version": "1.0.0", "time": "2026-12-02T06:55:12+00:00", "active_jobs": 0, "queued_jobs": 0, "eligible_whole_cores": 6}
+[PASS] 未知作业返回 404 — status=404
+topology: online=12 cpus affinity=12 cpus eligible_total=6 per_node={0: 6}
+  NUMA0: 6 cores, 6 eligible, 6 free
+    - pkg0 core0 logical_cpus=[0,1] allocatable
+    - pkg0 core1 logical_cpus=[2,3] allocatable
+    - pkg0 core2 logical_cpus=[4,5] allocatable
+    - pkg0 core4 logical_cpus=[6,7] allocatable
+    - pkg0 core5 logical_cpus=[8,9] allocatable
+    - pkg0 core6 logical_cpus=[10,11] allocatable
+
+== 1. 并发分核（两个作业同时跑，各领整核） ==
+topology: eligible whole cores per node={0: 6}; concurrent jobs request 3 core(s) each
+[PASS] 并发提交返回 201 — status=201 body=c1b8ea504de2
+[PASS] 并发提交返回 201 — status=201 body=05e60bb68c0c
+[PASS] 并发作业A(c1b8ea504de2): 作业终态 succeeded — state=succeeded reason=None
+[PASS] 并发作业A(c1b8ea504de2): ops_per_second 为正数 — ops/s=11642.0, total=23284, elapsed=2.0
+[PASS] 并发作业A(c1b8ea504de2): 分配核数 == 请求 3 — allocated=3 requested=3
+[PASS] 并发作业A(c1b8ea504de2): 核 (0, 0, 4) 上报逻辑CPU与拓扑兄弟线程一致 — reported=[6, 7] topo=[6, 7]
+[PASS] 并发作业A(c1b8ea504de2): 核 (0, 0, 5) 上报逻辑CPU与拓扑兄弟线程一致 — reported=[8, 9] topo=[8, 9]
+[PASS] 并发作业A(c1b8ea504de2): 核 (0, 0, 6) 上报逻辑CPU与拓扑兄弟线程一致 — reported=[10, 11] topo=[10, 11]
+[PASS] 并发作业A(c1b8ea504de2): 只使用同一个 NUMA 节点 — nodes=[0]
+[PASS] 并发作业A(c1b8ea504de2): bound_cpus 等于所分配整核的全部兄弟线程 — bound=[6, 7, 8, 9, 10, 11] expected=[6, 7, 8, 9, 10, 11]
+[PASS] 并发作业A(c1b8ea504de2): 绑定 CPU 全部在线且在服务亲和掩码内 — bound=[6, 7, 8, 9, 10, 11]
+[PASS] 并发作业A(c1b8ea504de2): 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细） — benchmark={"benchmark": "cpu-mixed-xorshift-fp-v2-windowed", "prep_seconds": 0.409946, "prep_timeout_seconds": 10.0, "window_seconds": 2.0, "window_start_monotonic": 1540826.027573, "window_end_monotonic": 1540828.027573, "window_
+[PASS] 并发作业A(c1b8ea504de2): 采样窗口长度 == 请求运行秒数 — window=2.0s duration=2.0s
+[PASS] 并发作业A(c1b8ea504de2): 准备耗时非负且在配置时限内 — prep=0.409946s timeout=10.0s
+[PASS] 并发作业A(c1b8ea504de2): per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0 — per_cpu=[6, 7, 8, 9, 10, 11] bound=[6, 7, 8, 9, 10, 11] ops=[3839, 3873, 4226, 4004, 3339, 4003]
+[PASS] 并发作业A(c1b8ea504de2): 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms) — first_op_delay_ms=[0.468, 0.128, 0.128, 0.129, 0.149, 0.151]
+[PASS] 并发作业A(c1b8ea504de2): total_operations == Σ per_cpu.operations — total=23284 sum=23284
+[PASS] 并发作业A(c1b8ea504de2): ops/s == 窗口内总运算数 / 窗口长度 — ops/s=11642.0 expected=11642.000
+[PASS] 并发作业A(c1b8ea504de2): 事件链含 workers_ready → sampling_window_opened → benchmark_finished — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']
+[PASS] 并发作业B(05e60bb68c0c): 作业终态 succeeded — state=succeeded reason=None
+[PASS] 并发作业B(05e60bb68c0c): ops_per_second 为正数 — ops/s=11675.0, total=23350, elapsed=2.0
+[PASS] 并发作业B(05e60bb68c0c): 分配核数 == 请求 3 — allocated=3 requested=3
+[PASS] 并发作业B(05e60bb68c0c): 核 (0, 0, 0) 上报逻辑CPU与拓扑兄弟线程一致 — reported=[0, 1] topo=[0, 1]
+[PASS] 并发作业B(05e60bb68c0c): 核 (0, 0, 1) 上报逻辑CPU与拓扑兄弟线程一致 — reported=[2, 3] topo=[2, 3]
+[PASS] 并发作业B(05e60bb68c0c): 核 (0, 0, 2) 上报逻辑CPU与拓扑兄弟线程一致 — reported=[4, 5] topo=[4, 5]
+[PASS] 并发作业B(05e60bb68c0c): 只使用同一个 NUMA 节点 — nodes=[0]
+[PASS] 并发作业B(05e60bb68c0c): bound_cpus 等于所分配整核的全部兄弟线程 — bound=[0, 1, 2, 3, 4, 5] expected=[0, 1, 2, 3, 4, 5]
+[PASS] 并发作业B(05e60bb68c0c): 绑定 CPU 全部在线且在服务亲和掩码内 — bound=[0, 1, 2, 3, 4, 5]
+[PASS] 并发作业B(05e60bb68c0c): 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细） — benchmark={"benchmark": "cpu-mixed-xorshift-fp-v2-windowed", "prep_seconds": 0.407416, "prep_timeout_seconds": 10.0, "window_seconds": 2.0, "window_start_monotonic": 1540826.010103, "window_end_monotonic": 1540828.010103, "window_
+[PASS] 并发作业B(05e60bb68c0c): 采样窗口长度 == 请求运行秒数 — window=2.0s duration=2.0s
+[PASS] 并发作业B(05e60bb68c0c): 准备耗时非负且在配置时限内 — prep=0.407416s timeout=10.0s
+[PASS] 并发作业B(05e60bb68c0c): per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0 — per_cpu=[0, 1, 2, 3, 4, 5] bound=[0, 1, 2, 3, 4, 5] ops=[3910, 3661, 3956, 4013, 3928, 3882]
+[PASS] 并发作业B(05e60bb68c0c): 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms) — first_op_delay_ms=[0.158, 0.158, 0.393, 0.393, 0.393, 0.394]
+[PASS] 并发作业B(05e60bb68c0c): total_operations == Σ per_cpu.operations — total=23350 sum=23350
+[PASS] 并发作业B(05e60bb68c0c): ops/s == 窗口内总运算数 / 窗口长度 — ops/s=11675.0 expected=11675.000
+[PASS] 并发作业B(05e60bb68c0c): 事件链含 workers_ready → sampling_window_opened → benchmark_finished — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']
+[PASS] 并发两作业绑定的逻辑 CPU 集合互不相交 — A=[6, 7, 8, 9, 10, 11] B=[0, 1, 2, 3, 4, 5]
+[PASS] 并发两作业占用的物理整核互不相交 — A_cores=[(0, 0, 4), (0, 0, 5), (0, 0, 6)] B_cores=[(0, 0, 0), (0, 0, 1), (0, 0, 2)]
+[PASS] 两作业合计占用不超过可分配整核数 — used=6 E=6
+  >> A ops/s=11642.0 total=23284 cpus=[6, 7, 8, 9, 10, 11]
+  >> B ops/s=11675.0 total=23350 cpus=[0, 1, 2, 3, 4, 5]
+
+== 2. 超售排队与释放后启动 ==
+[PASS] 提交占满整节点的 Q1 返回 201 — status=201
+[PASS] Q1 已分配全部 E 个整核 — allocated=6 E=6
+[PASS] 提交 Q2 返回 201 — status=201
+[PASS] Q1 正常 succeeded — state=succeeded reason=None
+[PASS] Q1: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细） — benchmark={"benchmark": "cpu-mixed-xorshift-fp-v2-windowed", "prep_seconds": 0.416226, "prep_timeout_seconds": 10.0, "window_seconds": 1.5, "window_start_monotonic": 1540828.644146, "window_end_monotonic": 1540830.144146, "window_
+[PASS] Q1: 采样窗口长度 == 请求运行秒数 — window=1.5s duration=1.5s
+[PASS] Q1: 准备耗时非负且在配置时限内 — prep=0.416226s timeout=10.0s
+[PASS] Q1: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0 — per_cpu=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] bound=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] ops=[2764, 2753, 2890, 2740, 2840, 2859, 2874, 2883, 2773, 2737, 2804, 2965]
+[PASS] Q1: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms) — first_op_delay_ms=[0.15, 0.157, 0.15, 0.152, 0.173, 0.173, 0.175, 0.175, 0.934, 0.175, 0.175, 0.184]
+[PASS] Q1: total_operations == Σ per_cpu.operations — total=33882 sum=33882
+[PASS] Q1: ops/s == 窗口内总运算数 / 窗口长度 — ops/s=22588.0 expected=22588.000
+[PASS] Q1: 事件链含 workers_ready → sampling_window_opened → benchmark_finished — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']
+[PASS] Q1 先回收子进程再释放核（事件顺序 child_reaped < cores_released） — reaped=1796194517.1421022 released=1796194517.1421614
+[PASS] Q2 曾处于 queued 等待 — 采样到 queued 状态
+[PASS] Q2 在 Q1 释放核后启动并 succeeded — state=succeeded reason=None
+[PASS] Q2 分配时刻不早于 Q1 释放时刻（核未提前腾退） — Q2_allocated=1796194517.1422322 Q1_released=1796194517.1421614
+[PASS] Q2 绑定 1 个整核且 ops>0 — cores=1 ops/s=21943.0
+[PASS] Q2: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细） — benchmark={"benchmark": "cpu-mixed-xorshift-fp-v2-windowed", "prep_seconds": 0.404007, "prep_timeout_seconds": 10.0, "window_seconds": 1.0, "window_start_monotonic": 1540830.749992, "window_end_monotonic": 1540831.749992, "window_
+[PASS] Q2: 采样窗口长度 == 请求运行秒数 — window=1.0s duration=1.0s
+[PASS] Q2: 准备耗时非负且在配置时限内 — prep=0.404007s timeout=10.0s
+[PASS] Q2: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0 — per_cpu=[0, 1] bound=[0, 1] ops=[11026, 10917]
+[PASS] Q2: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms) — first_op_delay_ms=[0.113, 0.118]
+[PASS] Q2: total_operations == Σ per_cpu.operations — total=21943 sum=21943
+[PASS] Q2: ops/s == 窗口内总运算数 / 窗口长度 — ops/s=21943.0 expected=21943.000
+[PASS] Q2: 事件链含 workers_ready → sampling_window_opened → benchmark_finished — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']
+  >> Q1 cpus=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] ops/s=22588.0
+  >> Q2 cpus=[0, 1] ops/s=21943.0
+[PASS] 全部作业结束后空闲整核恢复为 E — free=6 E=6
+
+== 3. 凑不齐整核 -> 拒绝派工并给出原因 ==
+[PASS] 提交 7 核请求返回 201（作业级失败而非 422） — status=201
+[PASS] 超额作业终态为 failed — state=failed
+[PASS] 失败原因说明无法在同一 NUMA 节点凑齐整核/掩码限制 — 请求 7 个物理整核，但各 NUMA 节点在服务进程亲和掩码内可凑出的整核数为 {0: 6}；没有任何同一 NUMA 节点能提供 7 个全部满足『同核在线逻辑CPU均在掩码内』的整核
+[PASS] 被拒作业未绑定任何 CPU — bound=[]
+  >> failure_reason: 请求 7 个物理整核，但各 NUMA 节点在服务进程亲和掩码内可凑出的整核数为 {0: 6}；没有任何同一 NUMA 节点能提供 7 个全部满足『同核在线逻辑CPU均在掩码内』的整核
+
+== 4. 启动中取消竞态（1 轮）+ 腾核复用 ==
+[PASS] cancel#1: 提交返回 201 — status=201
+[PASS] cancel#1: 取消接口受理 (HTTP 200, cancel_accepted=true) — status=200 resp={'cancel_accepted': True, 'message': '取消已受理；将在安全检查点停止派发并终止子进程，回收后释放整核', 'job': {'id': 'b83bc8290123', 'name': 'cancel-race-0', 'duration_seconds': 30.0, 'physical_cores': 1, 'state': 'running', 'cancel_requested': True, 
+[PASS] cancel#1: 重复取消幂等返回 200
+[PASS] cancel#1: 作业终态 cancelled — state=cancelled events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']
+[PASS] cancel#1: 取消后未派发跑分（无 benchmark_finished/开闸） — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']
+[PASS] cancel#1: 事件链包含 cancel_requested、child_reaped、cores_released — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']
+[PASS] cancel#1: 先回收子进程再释放核 — reaped=1796194519.2429962 released=1796194519.2431633
+  >> cancel#1 pre_cancel_state=running gate_race_won=False phase=None events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'cancel_requested', 'cancel_during_run', 'child_reaped', 'cores_released', 'terminal']
+     reason: 作业运行中被取消，基准进程组将被终止并回收
+[PASS] cancel#1: 取消回收后空闲整核恢复为 E=6 — free=6
+[PASS] cancel#1: 取消后探针作业提交 201 — status=201
+[PASS] cancel#1: 探针作业 succeeded 且 ops>0（腾核可用） — state=succeeded ops/s=23152.0 reason=None cpus=[0, 1]
+[PASS] cancel#1探针: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细） — benchmark={"benchmark": "cpu-mixed-xorshift-fp-v2-windowed", "prep_seconds": 0.404058, "prep_timeout_seconds": 10.0, "window_seconds": 1.0, "window_start_monotonic": 1540832.848147, "window_end_monotonic": 1540833.848147, "window_
+[PASS] cancel#1探针: 采样窗口长度 == 请求运行秒数 — window=1.0s duration=1.0s
+[PASS] cancel#1探针: 准备耗时非负且在配置时限内 — prep=0.404058s timeout=10.0s
+[PASS] cancel#1探针: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0 — per_cpu=[0, 1] bound=[0, 1] ops=[11442, 11710]
+[PASS] cancel#1探针: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms) — first_op_delay_ms=[0.169, 0.188]
+[PASS] cancel#1探针: total_operations == Σ per_cpu.operations — total=23152 sum=23152
+[PASS] cancel#1探针: ops/s == 窗口内总运算数 / 窗口长度 — ops/s=23152.0 expected=23152.000
+[PASS] cancel#1探针: 事件链含 workers_ready → sampling_window_opened → benchmark_finished — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']
+  >> cancel#1 probe cpus=[0, 1] ops/s=23152.0
+[PASS] 系统中无残留 app.bench_worker 子进程 — leftovers=[]
+
+== 4b. 启动闸门竞态确定性证据: 0/1 轮在开闸前取消 ==
+
+== 5. 慢就绪（每 worker 就绪延迟 400ms，准备时限内） ==
+[PASS] 慢就绪作业提交 201 — status=201
+[PASS] 慢就绪作业终态 succeeded — state=succeeded reason=None
+[PASS] 准备耗时反映慢就绪（>= 0.32s） — prep_seconds=0.403553 (注入延迟 400ms)
+[PASS] workers_ready 事件含逐 CPU 就绪偏移且均达到注入延迟 — ready_offsets=[0.402125, 0.403349]
+[PASS] 慢就绪作业: 详情含窗口化采样信息（准备耗时/采样起止/逐CPU明细） — benchmark={"benchmark": "cpu-mixed-xorshift-fp-v2-windowed", "prep_seconds": 0.403553, "prep_timeout_seconds": 10.0, "window_seconds": 1.0, "window_start_monotonic": 1540835.1973, "window_end_monotonic": 1540836.1973, "window_star
+[PASS] 慢就绪作业: 采样窗口长度 == 请求运行秒数 — window=1.0s duration=1.0s
+[PASS] 慢就绪作业: 准备耗时非负且在配置时限内 — prep=0.403553s timeout=10.0s
+[PASS] 慢就绪作业: per_cpu 覆盖全部绑定 CPU 且各自窗口内 ops>0 — per_cpu=[0, 1] bound=[0, 1] ops=[11632, 11410]
+[PASS] 慢就绪作业: 各 CPU 首次运算偏差落在窗口内 (0 <= delay < 窗口ms) — first_op_delay_ms=[0.172, 0.169]
+[PASS] 慢就绪作业: total_operations == Σ per_cpu.operations — total=23042 sum=23042
+[PASS] 慢就绪作业: ops/s == 窗口内总运算数 / 窗口长度 — ops/s=23042.0 expected=23042.000
+[PASS] 慢就绪作业: 事件链含 workers_ready → sampling_window_opened → benchmark_finished — events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'workers_ready', 'start_gate_opened', 'benchmark_running', 'sampling_window_opened', 'benchmark_finished', 'terminal', 'child_reaped', 'cores_released']
+  >> prep_seconds=0.403553 ready_offsets=[0.402125, 0.403349] ops/s=23042.0
+[PASS] 慢就绪-准备中取消作业提交 201 — status=201
+[PASS] 取消落在准备阶段（子进程已起、worker 未就绪） — events=['accepted', 'affinity_bound', 'child_spawned', 'child_spawning', 'cores_allocated']
+[PASS] 准备阶段取消受理 (cancel_accepted=true) — status=200
+[PASS] 准备阶段取消 => cancelled 且整组未采样 — state=cancelled events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'cancel_requested', 'cancel_before_gate', 'child_reaped', 'cores_released', 'terminal']
+[PASS] 准备阶段取消 => 先回收子进程再释放核 — reaped=1796194523.1769526 released=1796194523.177068
+  >> cancel-in-prep events=['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'cancel_requested', 'cancel_before_gate', 'child_reaped', 'cores_released', 'terminal']
+
+====================================================================
+SELF-TEST SUMMARY: 112 passed, 0 failed, elapsed 10.9s
+report written to evidence/selftest_slow-ready_port8013.json

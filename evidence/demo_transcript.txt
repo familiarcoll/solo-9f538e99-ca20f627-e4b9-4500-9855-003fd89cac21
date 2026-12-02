@@ -1,27 +1,69 @@
-# 1) GET /health
+$ docker compose up --build -d   # 本沙箱无 Docker，用同一 uvicorn 命令原生启动
+$ # 打开 http://localhost:8000/docs （Swagger UI，离线资源）
+# 以下为 /docs 中 POST /api/jobs 的 curl 等价实录（端口 8000）
+
+### GET /health
 {
   "status": "ok",
   "service": "cpu-whole-core-scheduler",
   "version": "1.0.0",
-  "time": "2026-12-01T16:16:58+00:00",
+  "time": "2026-12-02T07:00:29+00:00",
   "active_jobs": 0,
   "queued_jobs": 0,
   "eligible_whole_cores": 6
 }
 
-# 2) POST /api/jobs  (canonical fields)
-HTTP 201
+### GET /api/topology （节选：节点与可分配整核）
 {
-  "id": "cb54d27cc33b",
-  "state": "queued",
-  "duration_seconds": 2.0,
-  "physical_cores": 2
+  "online_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "service_affinity_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "eligible_whole_core_total": 6,
+  "nodes": [
+    {
+      "numa_node": 0,
+      "physical_cores": 6,
+      "eligible_whole_cores": 6,
+      "free_whole_cores": 6
+    }
+  ]
 }
 
-# 3) GET /api/jobs/cb54d27cc33b (terminal)
+### POST /api/jobs -> 201, job id=c240a6826378 (初始 state=queued)
+
+### GET /api/jobs/c240a6826378 （终态详情，含窗口化采样 benchmark 块）
 {
-  "id": "cb54d27cc33b",
+  "id": "c240a6826378",
+  "name": "demo",
+  "duration_seconds": 2.0,
+  "physical_cores": 2,
   "state": "succeeded",
+  "cancel_requested": false,
   "numa_node": 0,
   "allocated_cores": [
     {
@@ -49,18 +91,118 @@ HTTP 201
     2,
     3
   ],
-  "pid": 816,
-  "ops_per_second": 25500.338,
-  "total_operations": 51191,
-  "elapsed_seconds": 2.007464,
-  "failure_reason": null
-}
+  "pid": 778,
+  "ops_per_second": 23550.0,
+  "total_operations": 47100,
+  "elapsed_seconds": 2.0,
+  "benchmark": {
+    "benchmark": "cpu-mixed-xorshift-fp-v2-windowed",
+    "prep_seconds": 0.006562,
+    "prep_timeout_seconds": 10.0,
+    "window_seconds": 2.0,
+    "window_start_monotonic": 1541142.928893,
+    "window_end_monotonic": 1541144.928893,
+    "window_start_at": "2026-12-02T07:00:29.836+00:00",
+    "window_end_at": "2026-12-02T07:00:31.836+00:00",
+    "per_cpu": [
+      {
+        "cpu": 0,
+        "operations": 11793,
+        "first_op_delay_ms": 0.171,
+        "bound_cpus": [
+          0
+        ]
+      },
+      {
+        "cpu": 1,
+        "operations": 11784,
+        "first_op_delay_ms": 0.171,
+        "bound_cpus": [
+          1
+        ]
+      },
+      {
+        "cpu": 2,
+        "operations": 11364,
+        "first_op_delay_ms": 0.279,
+        "bound_cpus": [
+          2
+        ]
+      },
+      {
+        "cpu": 3,
+        "operations": 12159,
+        "first_op_delay_ms": 0.28,
+        "bound_cpus": [
+          3
+        ]
+      }
+    ]
+  },
+  "failure_reason": null,
+  "created_at": "2026-12-02T07:00:29.474+00:00",
+  "started_at": "2026-12-02T07:00:29.786+00:00",
+  "finished_at": "2026-12-02T07:00:31.846+00:00",
+  "events": [
+    {
+      "ts": 1796194829.474537,
+      "event": "accepted",
+      "detail": {
+        "duration_seconds": 2.0,
+        "physical_cores": 2,
+        "name": "demo"
+      }
+    },
+    {
+      "ts": 1796194829.4749737,
+      "event": "cores_allocated",
+      "detail": {
+        "numa_node": 0,
+        "cores": [
+          {
+            "numa_node": 0,
+            "package_id": 0,
+            "core_id": 0,
+            "logical_cpus": [
+              0,
+              1
+            ]
+          },
+          {
+            "numa_node": 0,
+            "package_id": 0,
+            "core_id": 1,
+            "logical_cpus": [
+              2,
+              3
+            ]
+          }
+        ],
+        "bound_cpus": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "ts": 1796194829.47508,
+      "
+... <截断>
 
-# 4) alias body {"duration":1,"cores":1} accepted?
-HTTP 201 -> id f68daf04c807 duration_seconds 1.0 physical_cores 1 name alias-demo
-alias job final: succeeded ops/s= 23102.036 bound= [0, 1]
+# 关键字段：
+#   state=succeeded  bound_cpus=[0, 1, 2, 3]  numa_node=0
+#   ops_per_second=23550.0  total_operations=47100  elapsed_seconds=2.0
+#   benchmark.prep_seconds=0.006562  window_seconds=2.0
+#   benchmark.window: 2026-12-02T07:00:29.836+00:00 -> 2026-12-02T07:00:31.836+00:00
+#   cpu0: operations=11793 first_op_delay_ms=0.171 bound=[0]
+#   cpu1: operations=11784 first_op_delay_ms=0.171 bound=[1]
+#   cpu2: operations=11364 first_op_delay_ms=0.279 bound=[2]
+#   cpu3: operations=12159 first_op_delay_ms=0.28 bound=[3]
+#   事件链: accepted -> cores_allocated -> child_spawning -> child_spawned -> affinity_bound -> workers_ready -> start_gate_opened -> benchmark_running -> sampling_window_opened -> benchmark_finished -> terminal -> child_reaped -> cores_released
 
-# 5) cancel a 30s job during startup
-cancel HTTP 200 cancel_accepted= True message= 取消已受理；将在安全检查点停止派发并终止子进程，回收后释放整核
-cancelled job state: cancelled | events: ['accepted', 'cores_allocated', 'child_spawning', 'child_spawned', 'affinity_bound', 'cancel_requested', 'cancel_before_gate', 'child_reaped', 'cores_released', 'terminal']
-topology free whole cores per node: {0: 6} eligible total: 6
+### POST /api/jobs/2f419328bf99/cancel （提交后立即取消） -> cancel_accepted=True
+#   终态 state=cancelled  failure_reason=取消在启动阶段受理：开跑许可未发出，全组 worker 未采样
+#   事件链: accepted -> cores_allocated -> child_spawning -> cancel_requested -> child_spawned -> affinity_bound -> cancel_before_gate -> child_reaped -> cores_released -> terminal
+#   ops_per_second=None total_operations=None （开跑许可未发出，整组未采样）
